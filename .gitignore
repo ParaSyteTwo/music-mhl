@@ -53,9 +53,11 @@ __pycache__/
 .worktrees/
 .codex-remote-attachments/
 
-# Claude Code
-.claude/worktrees/
-.claude/settings.local.json
+# AI / Agent tooling
+.claude/
+claude.md
+.agents/
+AGENTS.md
 
 # Vercel / Render (no configs sensibles)
 .vercel
@@ -63,8 +65,8 @@ __pycache__/
 # Python linter cache
 .ruff_cache/
 
-# Serena IDE cache
-.serena/cache
+# Serena IDE
+.serena/
 
 # Python Desktop binaries (download with scripts/download-binaries.ps1)
 mhl-desktop/assets/*.exe
@@ -79,3 +81,16 @@ release/
 
 # Playwright test artifacts
 .playwright-mcp/
+
+# Internal docs, notes, and release drafts
+/PRD.md
+/TECH_DESIGN.md
+/docs/
+/changelogs/
+/.github/releases/
+/release_notes.txt
+
+# Local helper scripts
+scripts/recreate_clean_original_icon.py
+scripts/build_check.ps1
+scripts/run_qa_tests.ps1
