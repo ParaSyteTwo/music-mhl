@@ -83,9 +83,17 @@ function normalizeVideoResult(raw: DesktopRawVideo): VideoSearchResult | null {
   };
 }
 
+function sanitizeVideoFileNamePart(value: string): string {
+  return Array.from(value, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code <= 0x1f || '<>:"/\\|?*'.includes(ch)) return '_';
+    return ch;
+  }).join('').trim();
+}
+
 function buildSafeVideoFileName(video: VideoSearchResult, quality: VideoQuality): string {
-  const safeChannel = video.channel.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
-  const safeTitle = video.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+  const safeChannel = sanitizeVideoFileNamePart(video.channel);
+  const safeTitle = sanitizeVideoFileNamePart(video.title);
   const combined = safeChannel && safeTitle
     ? `${safeChannel} - ${safeTitle}`
     : (safeTitle || video.videoId);

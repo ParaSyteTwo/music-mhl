@@ -332,8 +332,10 @@ export const createDownloadSlice: StateCreator<
 
                   updateDl({ progress: 70 });
 
-                  const outputDir = settings?.download_folder || 'C:/Users/Paul/Music/MHL Music';
-                  const filePath = outputDir + '/' + resolvedFileName;
+                  const outputDir = typeof settings?.download_folder === 'string'
+                    ? settings.download_folder.trim().replace(/[\\/]+$/, '')
+                    : '';
+                  const filePath = outputDir ? `${outputDir}/${resolvedFileName}` : resolvedFileName;
                   const rawTempPath = rawResult.temp_path || null;
 
                   const writeResult = await api.tag_and_save_m4a(

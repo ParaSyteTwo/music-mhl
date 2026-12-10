@@ -30,6 +30,18 @@ import type {
 const AUTO_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let appUpdateOperation: Promise<void> | null = null;
 
+function isInstalledAndroidBuild(
+  build: InstalledAndroidBuild | InstalledDesktopBuild | null,
+): build is InstalledAndroidBuild {
+  return build !== null && 'packageName' in build;
+}
+
+function isRemoteAndroidBuild(
+  build: RemoteAndroidBuild | RemoteDesktopBuild | null,
+): build is RemoteAndroidBuild {
+  return build !== null && 'packageName' in build;
+}
+
 interface AppUpdateState {
   status: AppUpdateStatus;
   installedBuild: InstalledAndroidBuild | InstalledDesktopBuild | null;
@@ -134,10 +146,10 @@ export const useAppUpdateStore = create<AppUpdateState>()(
             if (get().status === 'available' && remote) {
               set({ status: 'downloading', downloadProgress: 50, error: null });
               const result = await applyDesktopUpdate(remote.assetUrl, remote.versionName);
-              if (result.success) {
-                set({ status: 'installing', downloadProgress: 100 });
-              } else {
+              if (result.success === false) {
                 set({ status: 'error', error: result.error });
+              } else {
+                set({ status: 'installing', downloadProgress: 100 });
               }
             }
             return;
@@ -345,12 +357,14 @@ export const useAppUpdateStore = create<AppUpdateState>()(
         const state = get();
         if (
           state.status !== 'available' ||
-          !state.remoteBuild ||
-          !state.installedBuild ||
+          !isRemoteAndroidBuild(state.remoteBuild) ||
+          !isInstalledAndroidBuild(state.installedBuild) ||
           state.decision?.status !== 'available'
         ) {
           return;
         }
+        const remoteBuild = state.remoteBuild;
+        const installedBuild = state.installedBuild;
 
         set({ status: 'downloading', downloadProgress: 0, error: null });
         let progressListener: Awaited<ReturnType<typeof addUpdateDownloadProgressListener>> = null;
@@ -368,13 +382,13 @@ export const useAppUpdateStore = create<AppUpdateState>()(
           );
           set({ lastTrustedTimeMs: trustedTimeMs });
           if (
-            refreshedBuild.assetId !== state.remoteBuild.assetId ||
-            refreshedBuild.digest !== state.remoteBuild.digest ||
-            refreshedBuild.assetSize !== state.remoteBuild.assetSize ||
-            refreshedBuild.assetUpdatedAt !== state.remoteBuild.assetUpdatedAt
+            refreshedBuild.assetId !== remoteBuild.assetId ||
+            refreshedBuild.digest !== remoteBuild.digest ||
+            refreshedBuild.assetSize !== remoteBuild.assetSize ||
+            refreshedBuild.assetUpdatedAt !== remoteBuild.assetUpdatedAt
           ) {
             const changedDecision = evaluateAppUpdate(
-              state.installedBuild,
+              installedBuild,
               refreshedBuild,
               Date.now(),
               trustedTimeMs,
@@ -391,7 +405,7 @@ export const useAppUpdateStore = create<AppUpdateState>()(
           }
 
           const refreshedDecision = evaluateAppUpdate(
-            state.installedBuild,
+            installedBuild,
             refreshedBuild,
             Date.now(),
             trustedTimeMs,
@@ -484,12 +498,14 @@ export const useAppUpdateStore = create<AppUpdateState>()(
         }
         if (
           !state.downloadedApkPath ||
-          !state.remoteBuild ||
-          !state.installedBuild ||
+          !isRemoteAndroidBuild(state.remoteBuild) ||
+          !isInstalledAndroidBuild(state.installedBuild) ||
           state.decision?.status !== 'available'
         ) {
           return;
         }
+        const remoteBuild = state.remoteBuild;
+        const installedBuild = state.installedBuild;
 
         try {
           const refreshedRelease = await fetchLatestOfficialAndroidRelease(state.updateChannel);
@@ -504,13 +520,13 @@ export const useAppUpdateStore = create<AppUpdateState>()(
           );
           set({ lastTrustedTimeMs: trustedTimeMs });
           if (
-            refreshedBuild.assetId !== state.remoteBuild.assetId ||
-            refreshedBuild.digest !== state.remoteBuild.digest ||
-            refreshedBuild.assetSize !== state.remoteBuild.assetSize ||
-            refreshedBuild.assetUpdatedAt !== state.remoteBuild.assetUpdatedAt
+            refreshedBuild.assetId !== remoteBuild.assetId ||
+            refreshedBuild.digest !== remoteBuild.digest ||
+            refreshedBuild.assetSize !== remoteBuild.assetSize ||
+            refreshedBuild.assetUpdatedAt !== remoteBuild.assetUpdatedAt
           ) {
             const changedDecision = evaluateAppUpdate(
-              state.installedBuild,
+              installedBuild,
               refreshedBuild,
               Date.now(),
               trustedTimeMs,
@@ -526,7 +542,7 @@ export const useAppUpdateStore = create<AppUpdateState>()(
           }
 
           const refreshedDecision = evaluateAppUpdate(
-            state.installedBuild,
+            installedBuild,
             refreshedBuild,
             Date.now(),
             trustedTimeMs,

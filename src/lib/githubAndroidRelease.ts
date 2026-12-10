@@ -423,13 +423,18 @@ export function parseOfficialDesktopRelease(
 
   const versionName = release.tag_name.replace(/^v/, '');
   const expectedZipName = `MHL-Music-Portable-${versionName}.zip`;
-  const zipAssets = release.assets.filter(
-    (asset) =>
-      asset.name === expectedZipName ||
-      (asset.name.startsWith('MHL-Music-Portable-') && asset.name.endsWith('.zip')),
-  );
+  const altExpectedZipName = `MHL-Music-${versionName}-Windows-Portable.zip`;
+  const zipAsset =
+    release.assets.find((asset) => asset.name === expectedZipName) ??
+    release.assets.find((asset) => asset.name === altExpectedZipName) ??
+    release.assets.find(
+      (asset) => asset.name.startsWith('MHL-Music-Portable-') && asset.name.endsWith('.zip'),
+    ) ??
+    release.assets.find(
+      (asset) => asset.name.startsWith('MHL-Music-') && asset.name.endsWith('-Windows-Portable.zip'),
+    );
 
-  if (zipAssets.length === 0) {
+  if (!zipAsset) {
     return {
       success: false,
       error: {
@@ -438,8 +443,6 @@ export function parseOfficialDesktopRelease(
       },
     };
   }
-
-  const zipAsset = zipAssets[0];
   if (zipAsset.state !== 'uploaded') {
     return {
       success: false,

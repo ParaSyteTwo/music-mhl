@@ -21,7 +21,8 @@ Sin cuentas obligatorias, sin anuncios y sin seguimiento.
 
 ### 💻 Windows Desktop — App self-contained
 
-- **`yt-dlp.exe` + `ffmpeg.exe` incluidos** en el portable, con actualización integrada de `yt-dlp` desde Ajustes
+- **`yt-dlp.exe` + `ffmpeg.exe` incluidos** en el portable, con actualización proactiva de `yt-dlp` cada 14 días y manual desde Ajustes
+- Actualizador integrado desde GitHub Releases compatible con los paquetes ZIP portables de Windows y 3 canales (**Estable**, **Beta** y **Experimental**)
 - Interfaz de escritorio con **pywebview** y WebView nativo de Windows
 - No requiere instalar **Python**, **Node.js** ni usar permisos de administrador
 - Búsqueda directa en Deezer, YouTube, Spotify Embed y fuentes de anime sin depender del backend legado
@@ -34,11 +35,11 @@ Sin cuentas obligatorias, sin anuncios y sin seguimiento.
 
 ### 📱 Android — Descargas locales
 
-- Descargas procesadas directamente en el dispositivo mediante **`yt-dlp` nativo embebido** con actualización automática y manual
+- Descargas procesadas directamente en el dispositivo mediante **`yt-dlp` nativo embebido** con actualización proactiva (cada 14 días) y manual
 - Transferencia **zero-base64 por archivo temporal** y pools de ejecución aislados para descargas, búsquedas y playlists
 - Actualizaciones desde las releases oficiales del proyecto (`MHL-Music-Android.json`), sin compartir el APK manualmente
 - Verificación de versión, SHA-256, paquete (`com.mhl.music`) y certificado antes de instalar
-- Canal estable tras 7 días de maduración y canal beta inmediato opcional
+- **3 canales de actualización**: **Estable** (tras 7 días de maduración), **Beta** inmediato y **Experimental**
 - Instalación asistida mediante la confirmación nativa de Android
 - Apertura en **VLC, Retro Music, Music Player** y otros reproductores con detección automática y reproductor predeterminado configurable desde Ajustes
 - Progreso de descarga con fases, velocidad y tiempo estimado
@@ -55,17 +56,24 @@ Sin cuentas obligatorias, sin anuncios y sin seguimiento.
 
 - **Desactivado por defecto**: solo se activa manualmente desde Ajustes y nunca altera la búsqueda musical normal
 - Al seleccionar una serie, descubre automáticamente todas sus temporadas en orden cronológico (`T1`, `T2`, ..., atravesando películas y OVAs puente)
-- Extrae los openings y endings oficiales de cada temporada desde **Jikan v4** con respaldo automático en **AnimeThemes**
+- Extrae los openings y endings oficiales de cada temporada mediante **AnisongDB**, **Jikan v4**, **AnimeThemes** y respaldo automático
 - Hidrata cada canción con su título oficial, artista, duración y carátula de estudio para descargar la **versión completa oficial** a través del pool normal
 - Permite descargar temas individuales o una **temporada completa** en un clic
 
-### 🎤 Letras sincronizadas multicapa
+### 🎬 Sección de videoclips (opcional)
 
+- **Desactivada por defecto**: se habilita manualmente desde Ajustes cuando el usuario lo desea
+- Permite buscar y descargar videoclips directamente en Windows Desktop y Android
+- Calidad configurable (**720p**, **1080p** o **Máxima**) y selección de códec (**AV1** o **H.264**)
+
+### 🎤 Letras sincronizadas multicapa y Karaoke local
+
+- **Reproducción local con modo Karaoke**: reproduce tus descargas directamente dentro de MHL Music con visor de letras sincronizadas en tiempo real, desplazamiento automático y salto a cualquier verso con un toque (*tap-to-seek*)
 - Obtención escalonada con saneamiento de metadatos desde **LRCLIB** (coincidencia exacta y búsqueda difusa), **Letras.com** y **Genius**
 - Filtrado de marcas temporales sintéticas y alineación inteligente para canciones bilingües o de doble escritura
 - **Original**: texto en el idioma y escritura original del artista
 - **Romanización**: soporte para japonés (Kuroshiro/Kuromoji + wanakana), coreano y chino (pinyin), más opción **Solo alfabeto latino** para usar la romanización como letra principal
-- **Traducción**: traducción paralela por bloques al español o inglés según configuración
+- **Traducción**: traducción paralela por bloques a cualquiera de los **7 idiomas soportados** según configuración
 - **Incrustación directa + `.lrc`**: letras sincronizadas `[mm:ss.xx]` inyectadas directamente en el átomo `©lyr` en M4A y disponibles como archivos `.lrc` / etiquetas ID3 en MP3
 - Cada capa puede activarse o desactivarse individualmente
 
@@ -86,10 +94,11 @@ Sin cuentas obligatorias, sin anuncios y sin seguimiento.
 - Caché con TTL para resultados, portadas y colecciones, sin esperas artificiales entre descargas
 - Portadas con carga diferida y animaciones reducidas en equipos modestos
 
-### 🎨 Temas y 🌐 Español e inglés
+### 🎨 13 temas renovados, Ajustes compactos y 🌐 7 idiomas
 
-- **13 temas visuales** configurables desde Ajustes (*Original Minimalist*, *Acid Cyberpunk*, *OLED Sapphire*, *Vaporwave Sunset*, *Matcha Zen*, *Matrix Terminal*, entre otros)
-- Interfaz completa disponible en **español e inglés** con detección automática del idioma del dispositivo y selector manual
+- **13 temas visuales completamente renovados** con fondos ambientales dedicados, tipografías y acentos coherentes en toda la app (*Original Minimalist*, *Acid Cyberpunk*, *OLED Sapphire*, *Vaporwave Sunset*, *Matcha Zen*, *Matrix Terminal*, entre otros)
+- **Interfaz completa en 7 idiomas**: **Español, Inglés, Portugués, Francés, Alemán, Italiano y Japonés** con detección automática del idioma del dispositivo y selector manual
+- **Panel de Ajustes compacto y desplegable** con respaldo/restauración nativa de configuración y selector de canal de actualizaciones (**Estable**, **Beta** y **Experimental**)
 
 ---
 
@@ -206,8 +215,8 @@ cd ..
 npm run android:prepare-release -- --apk android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Las reglas de trabajo y las fuentes de verdad documentales están resumidas en
-[`docs/README.md`](docs/README.md).
+El contrato de compatibilidad y verificación de actualizaciones para Android está documentado en
+[`ANDROID_UPDATE_CONTRACT.md`](ANDROID_UPDATE_CONTRACT.md).
 
 ---
 

@@ -9,7 +9,7 @@ import {
 export const MAX_COLLECTION_TRACKS = 50;
 
 const COLLECTION_TIMEOUT_MS = 10_000;
-const MHL_USER_AGENT = 'MHLMusic/1.5.6 (https://github.com/ParaSyteTwo/music-mhl)';
+const MHL_USER_AGENT = 'MHLMusic/1.5.7 (https://github.com/ParaSyteTwo/music-mhl)';
 
 interface RawDeezerTrack {
   id?: string | number;

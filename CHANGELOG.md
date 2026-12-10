@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.5.7 - 2026-12-10
+
+**MHL Music 1.5.7 (7 Idiomas, 13 Temas Renovados, Karaoke Local y Videoclips Opcionales)**
+
+✨ **Nuevas Funciones y Experiencia de Usuario**
+- **Soporte Completo en 7 Idiomas (i18n):** Interfaz y traducción de letras disponibles de forma íntegra en **Español, Inglés, Portugués, Francés, Alemán, Italiano y Japonés** (`ES`, `EN`, `PT`, `FR`, `DE`, `IT`, `JA`), con detección automática del idioma del sistema y selector manual.
+- **Rediseño Total de los 13 Temas Visuales:** Renovación completa de las 13 paletas con fondos ambientales dedicados (`ThemeBackdrop`), tipografías, radios, brillos y acentos coherentes en toda la interfaz, incluyendo avisos y notificaciones.
+- **Ajustes Compactos y Desplegables:** Nueva arquitectura de la pantalla de Ajustes con tarjetas equilibradas y secciones expandibles para navegar rápidamente en Desktop y Android sin saturación visual.
+- **Reproducción Local con Modo Karaoke:** Reproduce canciones descargadas directamente desde el reproductor integrado con un visor de letras sincronizadas en tiempo real (`LyricsDrawer`) que realiza desplazamiento automático y permite saltar a cualquier verso con un toque (*tap-to-seek*).
+- **Sección de Videoclips Opcional (Opt-In):** Nueva sección de videoclips desactivada por defecto y habilitable desde Ajustes, con descarga en Desktop y Android y elección de calidad (**720p**, **1080p**, **Máxima**) y códec (**AV1** o **H.264**).
+
+🛠 **Correcciones, Estabilidad y Actualizaciones**
+- **Auto-Actualización Proactiva de `yt-dlp` cada 14 Días:** Se reduce el intervalo de comprobación proactiva de 30 a 14 días para mantener el extractor al día frente a cambios de YouTube antes de que produzcan errores.
+- **Visibilidad de Notificaciones y Overlays:** Ajustes de capas (`z-index`), márgenes de área segura (`--sat` / `--sab`), botón de cierre y estilos adaptados al tema activo en toasts (`Sonner`), banner de actualización (`AppUpdateNotice`) y cajón de letras (`LyricsDrawer`), evitando recortes con barras del sistema o solapamientos.
+- **Compatibilidad del Actualizador Desktop con ZIP Portable:** El detector de releases oficiales para Windows ahora reconoce tanto `MHL-Music-Portable-{version}.zip` como el formato alternativo `MHL-Music-{version}-Windows-Portable.zip`.
+
+🛡️ **Seguridad y Contrato de Actualización**
+- **Endurecimiento de Bridges y Privacidad:** Correcciones de seguridad en bridges de Desktop y Android y limpieza de rutas locales.
+- **Identidad Android:** `versionCode 83`, `versionName 1.5.7`, firmado con el certificado oficial de MHL Music y acompañado del manifiesto canónico `MHL-Music-Android.json`.
+
+## v1.5.6 - 2026-11-28
+
+**MHL Music 1.5.6 (Rendimiento Zero-Base64, Álbumes/Playlists en 1 Clic, Anime por Temporadas y Respaldo Nativo)**
+
+🚀 **Rendimiento y Arquitectura Local**
+- **Transferencia Zero-Base64 y Pools Aislados:** El audio se transfiere mediante rutas temporales en disco con pools dedicados para descargas, búsquedas y playlists, pool HTTP keep-alive y scraping paralelo en Desktop y Android.
+
+✨ **Nuevas Funciones**
+- **Álbumes y Playlists en 1 Clic:** Soporte para enlaces de Deezer, YouTube / YouTube Music y Spotify Embed con vista previa, deduplicación y descarga por lotes.
+- **Modo Anime por Temporadas (Opt-In):** Descubrimiento cronológico de temporadas y resolución de openings/endings con **AnisongDB** como fuente principal y respaldo en **Jikan / AnimeThemes / MAL**.
+- **Tres Canales de Actualización y Respaldo Nativo:** Incorporación del canal **Experimental** junto a **Estable** y **Beta**, comprobación automática de actualizaciones en PC y exportación/restauración nativa de ajustes.
+
+🛠 **Correcciones y Contrato Android**
+- **Alineación Avanzada de Letras:** Filtrado de timestamps sintéticos y mejor emparejamiento difuso y kana-romaji.
+- **Identidad Android:** `versionCode 75`, `versionName 1.5.6`, certificado oficial verificado y manifiesto `MHL-Music-Android.json`.
+
 ## v1.5.6-beta.3 - 2026-11-18
 
 **MHL Music 1.5.6-beta.3 (Integración Íntegra de Letras Sincronizadas y Multi-Escritura en M4A/MP3)**

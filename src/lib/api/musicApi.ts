@@ -1061,8 +1061,8 @@ async function fetchLrclibJson<T>(url: string): Promise<T | null> {
 
     const res = await fetchWithTimeout(url, 3500, {
       headers: {
-        'Lrclib-Client': 'MHLMusic/1.5.6-beta.3 (https://github.com/ParaSyteTwo/music-mhl)',
-        'X-User-Agent': 'MHLMusic/1.5.6-beta.3 (https://github.com/ParaSyteTwo/music-mhl)',
+        'Lrclib-Client': 'MHLMusic/1.5.7 (https://github.com/ParaSyteTwo/music-mhl)',
+        'X-User-Agent': 'MHLMusic/1.5.7 (https://github.com/ParaSyteTwo/music-mhl)',
       },
     })
     if (res.status === 429) {

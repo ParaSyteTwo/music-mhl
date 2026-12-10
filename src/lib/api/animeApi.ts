@@ -92,7 +92,7 @@ const MAL_BASE_URL = 'https://myanimelist.net/anime';
 const JIKAN_ENDPOINT = 'https://api.jikan.moe/v4';
 const ANIMETHEMES_ENDPOINT = 'https://api.animethemes.moe';
 const ANIMETHEMES_INCLUDE = 'animethemes.song.artists,animethemes.animethemeentries.videos.audio';
-const MHL_USER_AGENT = 'MHLMusic/1.5.6 (https://github.com/ParaSyteTwo/music-mhl)';
+const MHL_USER_AGENT = 'MHLMusic/1.5.7 (https://github.com/ParaSyteTwo/music-mhl)';
 
 const ANILIST_SEARCH_QUERY = `
 query ($search: String!, $perPage: Int!) {
@@ -278,7 +278,8 @@ function stripNativeParenthetical(value: string): string {
     return trimmed;
   }
   // Remove trailing pure non-Latin (kanji/kana/hangul) duplicate when a Latin title/artist precedes it
-  if (before && /[a-zA-Z]/.test(before) && !/[a-zA-Z]/.test(inside) && /[^\x00-\x7F]/.test(inside)) {
+  const hasNonAscii = Array.from(inside).some((ch) => ch.charCodeAt(0) > 0x7f);
+  if (before && /[a-zA-Z]/.test(before) && !/[a-zA-Z]/.test(inside) && hasNonAscii) {
     return before;
   }
   return trimmed;

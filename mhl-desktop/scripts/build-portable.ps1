@@ -87,6 +87,56 @@ foreach ($required in @(
     }
 }
 
+if (-not ('MhlWin32WindowProbe' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class MhlWin32WindowProbe {
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    public static bool HasVisibleWindowWithTitle(int pid, string expectedTitle) {
+        bool found = false;
+        EnumWindows((hWnd, lParam) => {
+            uint windowPid;
+            GetWindowThreadProcessId(hWnd, out windowPid);
+            if ((int)windowPid != pid || !IsWindowVisible(hWnd)) {
+                return true;
+            }
+            int length = GetWindowTextLength(hWnd);
+            if (length <= 0) {
+                return true;
+            }
+            StringBuilder buffer = new StringBuilder(length + 1);
+            GetWindowText(hWnd, buffer, buffer.Capacity);
+            if (buffer.ToString() == expectedTitle) {
+                found = true;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+"@
+}
+
 $process = Start-Process -FilePath $exePath -PassThru -WindowStyle Minimized
 $started = $false
 try {
@@ -97,7 +147,10 @@ try {
         if ($process.HasExited) {
             throw "Portable smoke test exited with code $($process.ExitCode)"
         }
-        if ($process.MainWindowTitle -eq 'MHL Music') {
+        if (
+            $process.MainWindowTitle -eq 'MHL Music' -or
+            [MhlWin32WindowProbe]::HasVisibleWindowWithTitle($process.Id, 'MHL Music')
+        ) {
             $started = $true
             break
         }

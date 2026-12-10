@@ -113,6 +113,15 @@ describe('AudioEngine', () => {
         audioEngine.onCanPlay = handler;
       }).not.toThrow();
     });
+
+    it('should accept and invoke onPause handler', () => {
+      const handler = vi.fn();
+      audioEngine.onPause = handler;
+      const internalAudio = (audioEngine as unknown as { audio: HTMLAudioElement }).audio;
+      internalAudio.dispatchEvent(new Event('pause'));
+      expect(handler).toHaveBeenCalledTimes(1);
+      audioEngine.onPause = null;
+    });
   });
 
   describe('MediaSession API', () => {

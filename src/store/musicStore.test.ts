@@ -729,6 +729,39 @@ describe('useMusicStore', () => {
       expect(legacyTagArgs[1]).toBe('QUFB');
       expect(legacyTagArgs[15]).toBeNull();
       expect(pyApi.cleanup_temp_audio).not.toHaveBeenCalled();
+
+      // Missing download_folder passes bare filename so bridge resolves default folder safely
+      pyApi.get_raw_audio.mockResolvedValueOnce({
+        success: true,
+        temp_path: tempPath,
+        ext: 'm4a',
+        size: 123456,
+      });
+      pyApi.get_settings.mockResolvedValueOnce({});
+      pyApi.tag_and_save_m4a.mockClear();
+
+      useMusicStore.getState().startDownloadWithVideoId(
+        {
+          id: 'desktop-missing-folder',
+          title: 'Fallback Track',
+          artist: 'Synth Artist',
+          album: 'Synth Album',
+          duration: 210,
+          cover: 'https://example.com/cover.jpg',
+        },
+        'vidMissingFolder',
+      );
+
+      await vi.waitFor(() => {
+        const dl = useMusicStore.getState().downloads.find((d) => d.track.id === 'desktop-missing-folder');
+        expect(dl?.status).toBe('completed');
+        expect(useMusicStore.getState().activeDownloads).toBe(0);
+      });
+
+      expect(pyApi.tag_and_save_m4a).toHaveBeenCalledTimes(1);
+      const missingFolderPath = pyApi.tag_and_save_m4a.mock.calls[0][0] as string;
+      expect(missingFolderPath).toBe('Fallback Track - Synth Artist.m4a');
+      expect(missingFolderPath).not.toMatch(/Users/i);
     });
 
     it('uses Zero-Base64 tempPath and isolates downloadProgress by downloadId on Android native', async () => {

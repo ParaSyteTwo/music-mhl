@@ -168,6 +168,10 @@ class AudioEngine {
     this._onPlay = fn;
   }
 
+  set onPause(fn: (() => void) | null) {
+    this._onPause = fn;
+  }
+
   set onError(fn: ((error: string) => void) | null) {
     this._onError = fn;
   }

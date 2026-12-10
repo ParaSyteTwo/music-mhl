@@ -57,13 +57,13 @@ describe('backupBridge', () => {
     mocks.isPyWebView.mockReturnValue(true);
     const export_backup = vi.fn().mockResolvedValue({
       success: true,
-      filePath: 'C:/Users/Paul/Documents/MHL Music/mhl-music-backup.json',
+      filePath: 'C:/Users/TestUser/Documents/MHL Music/mhl-music-backup.json',
       fileName: 'mhl-music-backup.json',
     });
     const import_backup = vi.fn().mockResolvedValue({
       success: true,
       data: '{"state":{"downloads":[]}}',
-      filePath: 'C:/Users/Paul/Documents/MHL Music/mhl-music-backup.json',
+      filePath: 'C:/Users/TestUser/Documents/MHL Music/mhl-music-backup.json',
     });
     (window as unknown as { pywebview: { api: unknown } }).pywebview = {
       api: { export_backup, import_backup },
@@ -78,7 +78,7 @@ describe('backupBridge', () => {
     expect(imp).toEqual({
       success: true,
       data: '{"state":{"downloads":[]}}',
-      location: 'C:/Users/Paul/Documents/MHL Music/mhl-music-backup.json',
+      location: 'C:/Users/TestUser/Documents/MHL Music/mhl-music-backup.json',
     });
   });
 

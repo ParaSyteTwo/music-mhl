@@ -14,6 +14,7 @@ import {
   fetchLatestOfficialAndroidRelease,
   parseAndroidReleaseManifest,
   parseOfficialAndroidRelease,
+  parseOfficialDesktopRelease,
 } from './githubAndroidRelease';
 
 const digest = `sha256:${'a'.repeat(64)}`;
@@ -314,6 +315,89 @@ describe('official GitHub Android release', () => {
     expect(expResult).toMatchObject({
       success: true,
       data: { build: { channel: 'experimental', versionName: '1.5.7-exp.1' } },
+    });
+  });
+});
+
+describe('official GitHub Desktop release', () => {
+  function createDesktopRelease(assetNames: string[]) {
+    return {
+      id: 157,
+      tag_name: 'v1.5.7',
+      html_url: 'https://github.com/ParaSyteTwo/music-mhl/releases/tag/v1.5.7',
+      draft: false,
+      prerelease: false,
+      assets: assetNames.map((name, idx) => ({
+        id: 300 + idx,
+        name,
+        state: 'uploaded',
+        size: 95_000_000,
+        digest: null,
+        updated_at: '2026-12-10T12:00:00Z',
+        browser_download_url: `https://github.com/ParaSyteTwo/music-mhl/releases/download/v1.5.7/${name}`,
+      })),
+    };
+  }
+
+  it('accepts primary MHL-Music-Portable-<version>.zip asset name', () => {
+    const result = parseOfficialDesktopRelease(
+      createDesktopRelease(['MHL-Music-Portable-1.5.7.zip']),
+      'stable',
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        platform: 'desktop',
+        versionName: '1.5.7',
+        assetName: 'MHL-Music-Portable-1.5.7.zip',
+      },
+    });
+  });
+
+  it('accepts alternate MHL-Music-<version>-Windows-Portable.zip asset name', () => {
+    const result = parseOfficialDesktopRelease(
+      createDesktopRelease(['MHL-Music-1.5.7-Windows-Portable.zip']),
+      'stable',
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        platform: 'desktop',
+        versionName: '1.5.7',
+        assetName: 'MHL-Music-1.5.7-Windows-Portable.zip',
+      },
+    });
+  });
+
+  it('prefers primary portable ZIP name over alternate naming and supports MHL-Music-*-Windows-Portable.zip fallback', () => {
+    const both = parseOfficialDesktopRelease(
+      createDesktopRelease([
+        'MHL-Music-1.5.7-Windows-Portable.zip',
+        'MHL-Music-Portable-1.5.7.zip',
+      ]),
+      'stable',
+    );
+    expect(both).toMatchObject({
+      success: true,
+      data: { assetName: 'MHL-Music-Portable-1.5.7.zip' },
+    });
+
+    const fallback = parseOfficialDesktopRelease(
+      createDesktopRelease(['MHL-Music-1.5.7-x64-Windows-Portable.zip']),
+      'stable',
+    );
+    expect(fallback).toMatchObject({
+      success: true,
+      data: { assetName: 'MHL-Music-1.5.7-x64-Windows-Portable.zip' },
+    });
+
+    const unrelated = parseOfficialDesktopRelease(
+      createDesktopRelease(['OtherApp-Windows-Portable.zip']),
+      'stable',
+    );
+    expect(unrelated).toMatchObject({
+      success: false,
+      error: { code: 'NO_COMPATIBLE_APK' },
     });
   });
 });

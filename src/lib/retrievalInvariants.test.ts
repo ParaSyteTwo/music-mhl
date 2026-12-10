@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { __testing, getLyrics, cleanTitleForLyrics, cleanArtistForLyrics } from '@/lib/api/musicApi';
+import { __testing, cleanTitleForLyrics, cleanArtistForLyrics } from '@/lib/api/musicApi';
 import { __testing as letrasTesting } from '@/lib/letrasScraper';
-import { buildLRC, processLyrics, romanizeLines, areAlignableLyricLines } from '@/lib/lyricsProcessor';
+import { buildLRC, romanizeLines, areAlignableLyricLines } from '@/lib/lyricsProcessor';
 
 describe('Data & Content Retrieval Invariant Contract (Gobernanza de Invariantes)', () => {
   beforeEach(() => {
