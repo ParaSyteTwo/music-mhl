@@ -83,16 +83,111 @@ public class YtDlpPlugin extends Plugin {
     private static final long AUTO_UPDATE_COOLDOWN_MS = 12 * 60 * 60 * 1000L; // 12 hours
 
     private static final Pattern OUTDATED_PATTERNS = Pattern.compile(
-        "(bot|403|forbidden|extractor|n-sig|cipher|signature|unable to extract)",
+        "(bot|403|forbidden|extractor|n-sig|n challenge|cipher|signature|unable to extract|sabr|requested format is not available|only images are available|missing a url|po token)",
         Pattern.CASE_INSENSITIVE
     );
+    private static final Pattern RETRYABLE_CLIENT_PATTERNS = Pattern.compile(
+        "(sabr|requested format is not available|only images are available|missing a url|403|forbidden|po token|signature|n-sig|n challenge|cipher|unable to extract|bot|player response|sign in|the page needs to be reloaded)",
+        Pattern.CASE_INSENSITIVE
+    );
+    static final String[] YOUTUBE_PLAYER_CLIENT_FALLBACKS = new String[] {
+        null,
+        "android_sdkless",
+        "android_creator",
+        "android_vr,tv_simply,web_safari"
+    };
     private static final Pattern PLAYLIST_ID_PATTERN = Pattern.compile("\\A[a-zA-Z0-9_-]{8,128}\\z");
     private static final Pattern VIDEO_ID_PATTERN = Pattern.compile("\\A[a-zA-Z0-9_-]+\\z");
     private static final Pattern STRICT_VIDEO_ID_PATTERN = Pattern.compile("\\A[a-zA-Z0-9_-]{11}\\z");
 
-    private static boolean isOutdatedYtDlpError(String errorMsg) {
+    static boolean isOutdatedYtDlpError(String errorMsg) {
         if (errorMsg == null || errorMsg.isEmpty()) return false;
         return OUTDATED_PATTERNS.matcher(errorMsg).find();
+    }
+
+    static boolean isRetryableClientError(String errorMsg) {
+        if (errorMsg == null || errorMsg.isEmpty()) return false;
+        return RETRYABLE_CLIENT_PATTERNS.matcher(errorMsg).find();
+    }
+
+    static String[] getClientFallbackPlan(boolean isYouTubeUrl) {
+        return isYouTubeUrl ? YOUTUBE_PLAYER_CLIENT_FALLBACKS.clone() : new String[] { null };
+    }
+
+    @FunctionalInterface
+    private interface ClientRequestFactory {
+        YoutubeDLRequest create(String playerClient);
+    }
+
+    private static void cleanDirectoryContents(File dir) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            deleteRecursively(child);
+        }
+    }
+
+    private YoutubeDLResponse executeWithClientFallbackPass(
+        boolean isYouTubeUrl,
+        String[] clients,
+        ClientRequestFactory factory,
+        File taskDir,
+        kotlin.jvm.functions.Function3<Float, Long, String, kotlin.Unit> progressCallback,
+        Exception[] lastExceptionOut
+    ) {
+        for (int i = 0; i < clients.length; i++) {
+            String client = clients[i];
+            if (i > 0) {
+                cleanDirectoryContents(taskDir);
+            }
+            YoutubeDLRequest req = factory.create(client);
+            try {
+                return YoutubeDL.getInstance().execute(req, (String) null, progressCallback);
+            } catch (Exception e) {
+                lastExceptionOut[0] = e;
+                if (isYouTubeUrl && i < clients.length - 1 && isRetryableClientError(e.getMessage())) {
+                    Log.w(TAG, "YouTube client '" + (client == null ? "default" : client) + "' failed, jumping to next client...");
+                    continue;
+                }
+                break;
+            }
+        }
+        return null;
+    }
+
+    private YoutubeDLResponse executeWithClientFallback(
+        boolean isYouTubeUrl,
+        ClientRequestFactory factory,
+        File taskDir,
+        kotlin.jvm.functions.Function3<Float, Long, String, kotlin.Unit> progressCallback
+    ) throws Exception {
+        String[] clients = getClientFallbackPlan(isYouTubeUrl);
+        Exception[] lastExceptionOut = new Exception[1];
+        YoutubeDLResponse response = executeWithClientFallbackPass(
+            isYouTubeUrl, clients, factory, taskDir, progressCallback, lastExceptionOut
+        );
+        if (response != null) {
+            return response;
+        }
+        Exception lastException = lastExceptionOut[0];
+        if (lastException != null && isOutdatedYtDlpError(lastException.getMessage()) && tryReactiveAutoUpdate()) {
+            Log.i(TAG, "yt-dlp updated reactively; retrying download fallback chain...");
+            cleanDirectoryContents(taskDir);
+            response = executeWithClientFallbackPass(
+                isYouTubeUrl, clients, factory, taskDir, progressCallback, lastExceptionOut
+            );
+            if (response != null) {
+                return response;
+            }
+            if (lastExceptionOut[0] != null) {
+                lastException = lastExceptionOut[0];
+            }
+        }
+        if (lastException != null) {
+            throw lastException;
+        }
+        throw new IllegalStateException("Download failed without exception");
     }
 
     private boolean tryReactiveAutoUpdate() {
@@ -908,27 +1003,7 @@ public class YtDlpPlugin extends Plugin {
                 File outputFile = new File(taskDir, fileName);
                 String outputPath = outputFile.getAbsolutePath();
 
-                YoutubeDLRequest request = new YoutubeDLRequest(url);
-                if (isMp3) {
-                    request.addOption("-f", "bestaudio/best");
-                    request.addOption("-x");
-                    request.addOption("--audio-format", "mp3");
-                    request.addOption("--audio-quality", "320K");
-                } else {
-                    request.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best");
-                    request.addOption("-x");
-                    request.addOption("--audio-format", "m4a");
-                    request.addOption("--audio-quality", "0");
-                }
-                request.addOption("-o", outputPath);
-                request.addOption("--no-playlist");
-                request.addOption("--no-part");               // sin archivos .part (menos I/O)
-                request.addOption("--socket-timeout", "15");
-                request.addOption("--retries", "2");
-                request.addOption("--fragment-retries", "2");
-                // Usar cliente Android para evitar SABR streaming forzado por YouTube (403)
-                request.addOption("--extractor-args", "youtube:player_client=android,web");
-                request.addOption("--concurrent-fragments", "4");
+                final boolean isYouTubeUrl = (sourceUrl == null || sourceUrl.isEmpty());
 
                 Log.i(TAG, "Downloading audio for: " + videoId + " -> " + outputPath);
 
@@ -955,16 +1030,36 @@ public class YtDlpPlugin extends Plugin {
                         }
                     };
 
-                YoutubeDLResponse response;
-                try {
-                    response = YoutubeDL.getInstance().execute(request, (String) null, progressCallback);
-                } catch (Exception e) {
-                    if (isOutdatedYtDlpError(e.getMessage()) && tryReactiveAutoUpdate()) {
-                        response = YoutubeDL.getInstance().execute(request, (String) null, progressCallback);
-                    } else {
-                        throw e;
-                    }
-                }
+                YoutubeDLResponse response = executeWithClientFallback(
+                    isYouTubeUrl,
+                    playerClient -> {
+                        YoutubeDLRequest request = new YoutubeDLRequest(url);
+                        if (isMp3) {
+                            request.addOption("-f", "bestaudio/best");
+                            request.addOption("-x");
+                            request.addOption("--audio-format", "mp3");
+                            request.addOption("--audio-quality", "320K");
+                        } else {
+                            request.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best");
+                            request.addOption("-x");
+                            request.addOption("--audio-format", "m4a");
+                            request.addOption("--audio-quality", "0");
+                        }
+                        request.addOption("-o", outputPath);
+                        request.addOption("--no-playlist");
+                        request.addOption("--no-part");               // sin archivos .part (menos I/O)
+                        request.addOption("--socket-timeout", "15");
+                        request.addOption("--retries", "2");
+                        request.addOption("--fragment-retries", "2");
+                        if (playerClient != null && !playerClient.isEmpty()) {
+                            request.addOption("--extractor-args", "youtube:player_client=" + playerClient);
+                        }
+                        request.addOption("--concurrent-fragments", "4");
+                        return request;
+                    },
+                    taskDir,
+                    progressCallback
+                );
                 Log.i(TAG, "Download complete stdout: " + (response.getOut() != null ? response.getOut().substring(0, Math.min(200, response.getOut().length())) : "null"));
                 String errOutput = response.getErr();
                 if (errOutput != null && !errOutput.isEmpty()) {
@@ -1365,17 +1460,6 @@ public class YtDlpPlugin extends Plugin {
 
                 File tempVideo = new File(taskDir, "video_" + System.currentTimeMillis() + ".mp4");
                 String url = "https://www.youtube.com/watch?v=" + videoId;
-                YoutubeDLRequest request = new YoutubeDLRequest(url);
-                request.addOption("-f", buildVideoFormatSelector(selectedQuality, selectedCodec));
-                request.addOption("--merge-output-format", "mp4");
-                request.addOption("--no-playlist");
-                request.addOption("--no-part");
-                request.addOption("--concurrent-fragments", "4");
-                request.addOption("--socket-timeout", "20");
-                request.addOption("--retries", "2");
-                request.addOption("--fragment-retries", "2");
-                request.addOption("--extractor-args", "youtube:player_client=android,web");
-                request.addOption("-o", tempVideo.getAbsolutePath());
 
                 kotlin.jvm.functions.Function3<Float, Long, String, kotlin.Unit> progressCallback =
                     new kotlin.jvm.functions.Function3<Float, Long, String, kotlin.Unit>() {
@@ -1399,15 +1483,27 @@ public class YtDlpPlugin extends Plugin {
                         }
                     };
 
-                try {
-                    YoutubeDL.getInstance().execute(request, (String) null, progressCallback);
-                } catch (Exception e) {
-                    if (isOutdatedYtDlpError(e.getMessage()) && tryReactiveAutoUpdate()) {
-                        YoutubeDL.getInstance().execute(request, (String) null, progressCallback);
-                    } else {
-                        throw e;
-                    }
-                }
+                executeWithClientFallback(
+                    true,
+                    playerClient -> {
+                        YoutubeDLRequest request = new YoutubeDLRequest(url);
+                        request.addOption("-f", buildVideoFormatSelector(selectedQuality, selectedCodec));
+                        request.addOption("--merge-output-format", "mp4");
+                        request.addOption("--no-playlist");
+                        request.addOption("--no-part");
+                        request.addOption("--concurrent-fragments", "4");
+                        request.addOption("--socket-timeout", "20");
+                        request.addOption("--retries", "2");
+                        request.addOption("--fragment-retries", "2");
+                        if (playerClient != null && !playerClient.isEmpty()) {
+                            request.addOption("--extractor-args", "youtube:player_client=" + playerClient);
+                        }
+                        request.addOption("-o", tempVideo.getAbsolutePath());
+                        return request;
+                    },
+                    taskDir,
+                    progressCallback
+                );
 
                 if (!tempVideo.exists() || tempVideo.length() == 0) {
                     bridge.getActivity().runOnUiThread(() -> call.reject("Downloaded video file not found"));

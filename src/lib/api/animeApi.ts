@@ -92,7 +92,7 @@ const MAL_BASE_URL = 'https://myanimelist.net/anime';
 const JIKAN_ENDPOINT = 'https://api.jikan.moe/v4';
 const ANIMETHEMES_ENDPOINT = 'https://api.animethemes.moe';
 const ANIMETHEMES_INCLUDE = 'animethemes.song.artists,animethemes.animethemeentries.videos.audio';
-const MHL_USER_AGENT = 'MHLMusic/1.5.7 (https://github.com/ParaSyteTwo/music-mhl)';
+const MHL_USER_AGENT = 'MHLMusic/1.5.8-beta.1 (https://github.com/ParaSyteTwo/music-mhl)';
 
 const ANILIST_SEARCH_QUERY = `
 query ($search: String!, $perPage: Int!) {

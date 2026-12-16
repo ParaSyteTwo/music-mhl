@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.8-beta.1 - 2026-12-16
+
+**MHL Music 1.5.8-beta.1 (Salto Automático de Clientes YouTube / Anti-SABR)**
+
+🛠 **Correcciones de Descarga en Android y Desktop**
+- **Salto Automático de `player_client` en `yt-dlp`:** Si YouTube activa el experimento *SABR-only* (`Only images are available` / `Requested format is not available`), requiere *PO Token* o devuelve HTTP 403 en un cliente, `YtDlpPlugin` (Android) y `bridge.py` (Desktop) saltan automáticamente por la cadena de clientes (`default` → `android_sdkless` → `android_creator` → `android_vr,tv_simply,web_safari`) antes de abortar la descarga de audio o videoclips.
+- **Eliminado Cliente Fijo `android,web` en Android:** Se reemplaza el parámetro estático `--extractor-args youtube:player_client=android,web` que bloqueaba las descargas en dispositivos Android cuando YouTube fuerza SABR.
+- **Auto-Actualización Reactiva Ampliada:** Se reconocen los errores SABR, `Requested format is not available`, `Only images are available`, `PO Token` y `n challenge` para disparar la actualización automática reactiva de `yt-dlp` y reintentar la cadena de clientes.
+- **Identidad Android:** `versionCode 84`, `versionName 1.5.8-beta.1`, firmado con el certificado oficial de MHL Music y acompañado del manifiesto canónico `MHL-Music-Android.json`.
+
 ## v1.5.7 - 2026-12-10
 
 **MHL Music 1.5.7 (7 Idiomas, 13 Temas Renovados, Karaoke Local y Videoclips Opcionales)**

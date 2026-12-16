@@ -364,7 +364,7 @@ export async function getInstalledDesktopIdentity(): Promise<AppUpdateResult<Ins
       success: true,
       data: {
         platform: 'desktop',
-        versionName: isPyWebView ? '1.0.0' : '1.5.7',
+        versionName: isPyWebView ? '1.0.0' : '1.5.8-beta.1',
         frozen: false,
         appDir: '',
       },

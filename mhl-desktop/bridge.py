@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, quote_plus, urljoin, urlparse
 # CREATE_NO_WINDOW para evitar popup de consola en Windows
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 
-APP_VERSION = '1.5.7'
+APP_VERSION = '1.5.8-beta.1'
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -286,8 +286,20 @@ _last_auto_update_time = 0.0
 _AUTO_UPDATE_COOLDOWN = 12 * 3600.0  # 12 horas de cooldown para auto-update reactivo
 
 _YTDLP_OUTDATED_PATTERNS = re.compile(
-    r"(Sign in to confirm you're not a bot|HTTP Error 403: Forbidden|Unable to extract|n-sig extraction failed|player response|Signature extraction failed|ERROR:.*extractor.*|YouTube said:.*confirm you're not a bot|Video unavailable)",
+    r"(Sign in to confirm you're not a bot|HTTP Error 403: Forbidden|Unable to extract|n-sig extraction failed|n challenge|player response|Signature extraction failed|ERROR:.*extractor.*|YouTube said:.*confirm you're not a bot|Video unavailable|SABR|Requested format is not available|Only images are available|missing a URL|PO Token)",
     re.IGNORECASE
+)
+
+_YTDLP_RETRYABLE_CLIENT_PATTERNS = re.compile(
+    r"(SABR|Requested format is not available|Only images are available|missing a URL|403|Forbidden|PO Token|Signature extraction failed|n-sig|n challenge|cipher|Unable to extract|confirm you're not a bot|player response|Please sign in|The page needs to be reloaded)",
+    re.IGNORECASE
+)
+
+_YOUTUBE_PLAYER_CLIENT_FALLBACKS: tuple[str | None, ...] = (
+    None,
+    'android_sdkless',
+    'android_creator',
+    'android_vr,tv_simply,web_safari',
 )
 
 
@@ -295,6 +307,30 @@ def _is_outdated_ytdlp_error(err_text: str) -> bool:
     if not err_text:
         return False
     return bool(_YTDLP_OUTDATED_PATTERNS.search(err_text))
+
+
+def _is_retryable_client_error(err_text: str) -> bool:
+    if not err_text:
+        return False
+    return bool(_YTDLP_RETRYABLE_CLIENT_PATTERNS.search(err_text))
+
+
+def _build_ytdlp_client_args(base_args: list[str], player_client: str | None) -> list[str]:
+    args = list(base_args)
+    if player_client:
+        args.extend(['--extractor-args', f'youtube:player_client={player_client}'])
+    return args
+
+
+def _cleanup_dir_contents(dir_path: str | Path) -> None:
+    for entry in Path(dir_path).iterdir():
+        try:
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+        except Exception:
+            pass
 
 
 def _encode_audio_bytes(value: bytes) -> str:
@@ -1951,7 +1987,7 @@ class Bridge:
         try:
             input_url = source_url or f'https://www.youtube.com/watch?v={video_id}'
             format_opts = ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '320K'] if is_mp3 else ['-f', 'bestaudio[ext=m4a]/bestaudio/best', '-x', '--audio-format', 'm4a', '--audio-quality', '0']
-            args = [
+            base_args = [
                 _bin('yt-dlp.exe'),
                 input_url,
                 *format_opts,
@@ -1962,44 +1998,47 @@ class Bridge:
                 '--socket-timeout', '15', '--retries', '2', '--fragment-retries', '2',
                 '--quiet',
             ]
-            proc = subprocess.run(
-                args,
-                capture_output=True,
-                creationflags=CREATE_NO_WINDOW,
-                timeout=300,
-                encoding='utf-8',
-                errors='replace',
-            )
+            clients = _YOUTUBE_PLAYER_CLIENT_FALLBACKS if not source_url else (None,)
 
-            result_path = tmppath
-            if not os.path.exists(result_path):
-                files = list(Path(tmpdir).iterdir())
-                if files:
-                    result_path = str(files[0])
-
-            if proc.returncode != 0 or not os.path.exists(result_path):
-                err_detail = (proc.stderr or '').strip()
-                if _is_outdated_ytdlp_error(err_detail) and self._try_reactive_ytdlp_update():
-                    args[0] = _bin('yt-dlp.exe')
-                    proc = subprocess.run(
-                        args,
+            def _run_audio_pass() -> tuple[subprocess.CompletedProcess[str] | None, str, str]:
+                last_proc = None
+                last_err = ''
+                resolved = tmppath
+                for idx, client in enumerate(clients):
+                    if idx > 0:
+                        _cleanup_dir_contents(tmpdir)
+                    cmd = _build_ytdlp_client_args(base_args, client)
+                    last_proc = subprocess.run(
+                        cmd,
                         capture_output=True,
                         creationflags=CREATE_NO_WINDOW,
                         timeout=300,
                         encoding='utf-8',
                         errors='replace',
                     )
-                    if os.path.exists(tmppath):
-                        result_path = tmppath
-                    else:
+                    resolved = tmppath
+                    if not os.path.exists(resolved):
                         files = list(Path(tmpdir).iterdir())
                         if files:
-                            result_path = str(files[0])
+                            resolved = str(files[0])
+                    if last_proc.returncode == 0 and os.path.exists(resolved):
+                        return last_proc, resolved, ''
+                    last_err = (last_proc.stderr or '').strip()
+                    if source_url or idx >= len(clients) - 1 or not _is_retryable_client_error(last_err):
+                        break
+                return last_proc, resolved, last_err
 
-                if proc.returncode != 0 or not os.path.exists(result_path):
-                    err_detail = (proc.stderr or '').strip()
+            proc, result_path, err_detail = _run_audio_pass()
+
+            if proc is None or proc.returncode != 0 or not os.path.exists(result_path):
+                if _is_outdated_ytdlp_error(err_detail) and self._try_reactive_ytdlp_update():
+                    base_args[0] = _bin('yt-dlp.exe')
+                    _cleanup_dir_contents(tmpdir)
+                    proc, result_path, err_detail = _run_audio_pass()
+
+                if proc is None or proc.returncode != 0 or not os.path.exists(result_path):
                     error_type = 'rate_limit' if re.search(r'403|forbidden|rate.?limit', err_detail, re.I) else 'extraction'
-                    return {'success': False, 'error': f'{error_type}: yt-dlp error {proc.returncode}: {err_detail}'}
+                    return {'success': False, 'error': f'{error_type}: yt-dlp error {proc.returncode if proc else -1}: {err_detail}'}
 
             if os.path.getsize(result_path) < 16 * 1024:
                 return {'success': False, 'error': 'conversion: output file is too small'}
@@ -2532,7 +2571,7 @@ class Bridge:
         temp_path = (video_root / f'.tmp_{uuid.uuid4().hex}.mp4').resolve()
         format_selector = self._build_video_format_selector(norm_quality, norm_codec)
         ffmpeg_bin = _bin('ffmpeg.exe')
-        args = [
+        base_args = [
             _bin('yt-dlp.exe'),
             f'https://www.youtube.com/watch?v={vid}',
             '-f', format_selector,
@@ -2547,31 +2586,40 @@ class Bridge:
             '--add-metadata',
             '-o', str(temp_path),
         ]
+
+        def _run_video_pass() -> tuple[subprocess.CompletedProcess[str] | None, str]:
+            last_proc = None
+            last_err = ''
+            for idx, client in enumerate(_YOUTUBE_PLAYER_CLIENT_FALLBACKS):
+                if idx > 0 and temp_path.exists():
+                    temp_path.unlink(missing_ok=True)
+                cmd = _build_ytdlp_client_args(base_args, client)
+                last_proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    creationflags=CREATE_NO_WINDOW,
+                    timeout=300,
+                    encoding='utf-8',
+                    errors='replace',
+                )
+                if last_proc.returncode == 0:
+                    return last_proc, ''
+                last_err = (last_proc.stderr or '').strip()
+                if idx >= len(_YOUTUBE_PLAYER_CLIENT_FALLBACKS) - 1 or not _is_retryable_client_error(last_err):
+                    break
+            return last_proc, last_err
+
         try:
-            r = subprocess.run(
-                args,
-                capture_output=True,
-                text=True,
-                creationflags=CREATE_NO_WINDOW,
-                timeout=300,
-                encoding='utf-8',
-                errors='replace',
-            )
-            if r.returncode != 0:
-                err_text = (r.stderr or '').strip()
+            r, err_text = _run_video_pass()
+            if r is None or r.returncode != 0:
                 if _is_outdated_ytdlp_error(err_text) and self._try_reactive_ytdlp_update():
-                    args[0] = _bin('yt-dlp.exe')
-                    r = subprocess.run(
-                        args,
-                        capture_output=True,
-                        text=True,
-                        creationflags=CREATE_NO_WINDOW,
-                        timeout=300,
-                        encoding='utf-8',
-                        errors='replace',
-                    )
-                if r.returncode != 0:
-                    return {'success': False, 'error': (r.stderr or 'yt-dlp video download failed').strip()}
+                    base_args[0] = _bin('yt-dlp.exe')
+                    if temp_path.exists():
+                        temp_path.unlink(missing_ok=True)
+                    r, err_text = _run_video_pass()
+                if r is None or r.returncode != 0:
+                    return {'success': False, 'error': err_text or 'yt-dlp video download failed'}
 
             if not temp_path.exists() or temp_path.stat().st_size == 0:
                 return {'success': False, 'error': 'Downloaded MP4 file not found on disk'}
